@@ -16,6 +16,35 @@ const dialog = ref(false);
 const editingEmployee = ref(null);
 const formError = ref("");
 
+// EMPLOYEE PROPERTY DETAILS
+const propertiesDialog = ref(false);
+const propertiesLoading = ref(false);
+const selectedPropertiesEmployee = ref(null);
+const propertiesTab = ref("accountable");
+
+const allItemsForEmployee = ref([]);
+const employeeAssignments = ref([]);
+
+const accountableItems = computed(() => {
+  const employeeId = selectedPropertiesEmployee.value?.id;
+
+  if (!employeeId) return [];
+
+  return allItemsForEmployee.value.filter(
+    (item) => String(item.accountableEmployeeId) === String(employeeId),
+  );
+});
+
+const currentlyUsing = computed(() => {
+  return employeeAssignments.value.filter(
+    (assignment) => !assignment.dateReturned,
+  );
+});
+
+const assignmentHistory = computed(() => {
+  return employeeAssignments.value;
+});
+
 const notification = ref({
   show: false,
   message: "",
@@ -258,6 +287,54 @@ function clearSearch() {
   loadEmployees();
 }
 
+// VIEW EMPLOYEE PROPERTIES
+async function openPropertiesDialog(employee) {
+  selectedPropertiesEmployee.value = employee;
+  propertiesTab.value = "accountable";
+  propertiesDialog.value = true;
+  propertiesLoading.value = true;
+
+  allItemsForEmployee.value = [];
+  employeeAssignments.value = [];
+
+  try {
+    const [itemsResponse, assignmentsResponse] = await Promise.all([
+      api.get("/items"),
+      api.get(`/assignments/employee/${employee.id}`),
+    ]);
+
+    allItemsForEmployee.value = Array.isArray(itemsResponse.data)
+      ? itemsResponse.data
+      : [];
+
+    employeeAssignments.value = Array.isArray(assignmentsResponse.data)
+      ? assignmentsResponse.data
+      : [];
+  } catch (error) {
+    console.error("Unable to load employee properties:", error);
+
+    showNotification(
+      error.response?.data?.error ||
+        error.response?.data?.message ||
+        "Unable to load employee property records.",
+      "error",
+    );
+  } finally {
+    propertiesLoading.value = false;
+  }
+}
+
+function formatAmount(value) {
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+
+  return Number(value).toLocaleString("en-PH", {
+    style: "currency",
+    currency: "PHP",
+  });
+}
+
 onMounted(loadEmployees);
 </script>
 
@@ -483,6 +560,14 @@ onMounted(loadEmployees);
         <template #item.actions="{ item }">
           <div class="d-flex justify-center">
             <v-btn
+              icon="mdi-eye"
+              size="small"
+              color="info"
+              variant="text"
+              title="View employee properties"
+              @click="openPropertiesDialog(item)"
+            />
+            <v-btn
               icon="mdi-pencil"
               size="small"
               color="primary"
@@ -507,6 +592,270 @@ onMounted(loadEmployees);
     </v-card>
 
     <!-- ADD / EDIT EMPLOYEE DIALOG -->
+    <!-- EMPLOYEE PROPERTIES DIALOG -->
+    <v-dialog v-model="propertiesDialog" max-width="1150">
+      <v-card rounded="lg">
+        <v-card-title class="pa-5">
+          <div class="d-flex align-center ga-3">
+            <v-avatar color="primary" variant="tonal" size="45">
+              <v-icon>mdi-account-box</v-icon>
+            </v-avatar>
+
+            <div>
+              <div class="text-h6 font-weight-bold">
+                {{ selectedPropertiesEmployee?.fullName }}
+              </div>
+
+              <div class="text-caption text-grey">
+                {{
+                  selectedPropertiesEmployee?.position ||
+                  "No position specified"
+                }}
+                •
+                {{
+                  selectedPropertiesEmployee?.employmentType === "JO"
+                    ? "Job Order"
+                    : "Plantilla"
+                }}
+              </div>
+            </div>
+          </div>
+        </v-card-title>
+
+        <v-divider />
+
+        <v-card-text class="pa-5">
+          <v-alert
+            v-if="selectedPropertiesEmployee?.employmentType === 'JO'"
+            type="info"
+            variant="tonal"
+            density="comfortable"
+            class="mb-4"
+          >
+            This employee is a Job Order employee. Equipment accountability is
+            recorded separately under the responsible Plantilla employee.
+          </v-alert>
+
+          <v-progress-linear
+            v-if="propertiesLoading"
+            indeterminate
+            color="primary"
+            class="mb-4"
+          />
+
+          <!-- PROPERTY SUMMARY -->
+          <v-row class="mb-3">
+            <v-col cols="12" sm="4">
+              <v-card variant="tonal" color="primary" class="pa-3">
+                <div class="text-caption">Properties Accountable For</div>
+                <div class="text-h4 font-weight-bold">
+                  {{ accountableItems.length }}
+                </div>
+              </v-card>
+            </v-col>
+
+            <v-col cols="12" sm="4">
+              <v-card variant="tonal" color="success" class="pa-3">
+                <div class="text-caption">Currently Using</div>
+                <div class="text-h4 font-weight-bold">
+                  {{ currentlyUsing.length }}
+                </div>
+              </v-card>
+            </v-col>
+
+            <v-col cols="12" sm="4">
+              <v-card variant="tonal" color="info" class="pa-3">
+                <div class="text-caption">Assignment History</div>
+                <div class="text-h4 font-weight-bold">
+                  {{ assignmentHistory.length }}
+                </div>
+              </v-card>
+            </v-col>
+          </v-row>
+
+          <!-- TABS -->
+          <v-tabs v-model="propertiesTab" color="primary" class="mb-3">
+            <v-tab value="accountable"> Accountable For </v-tab>
+
+            <v-tab value="using"> Currently Using </v-tab>
+
+            <v-tab value="history"> Assignment History </v-tab>
+          </v-tabs>
+
+          <v-divider />
+
+          <v-window v-model="propertiesTab">
+            <!-- ACCOUNTABLE PROPERTIES -->
+            <v-window-item value="accountable">
+              <div class="py-4">
+                <div class="text-subtitle-1 font-weight-bold mb-1">
+                  Properties Accountable For
+                </div>
+
+                <div class="text-caption text-grey mb-3">
+                  Inventory equipment officially assigned to this employee as
+                  the Accountable Employee.
+                </div>
+
+                <v-data-table
+                  :headers="[
+                    { title: 'Property Number', key: 'propertyNumber' },
+                    { title: 'Item Name', key: 'itemName' },
+                    { title: 'Item Type', key: 'itemTypeName' },
+                    { title: 'Serial Number', key: 'serialNumber' },
+                    { title: 'Amount', key: 'amount', align: 'end' },
+                    { title: 'Status', key: 'status' },
+                  ]"
+                  :items="accountableItems"
+                  :loading="propertiesLoading"
+                  item-value="id"
+                  no-data-text="No properties are currently accountable to this employee."
+                >
+                  <template #item.serialNumber="{ item }">
+                    {{ item.serialNumber || "—" }}
+                  </template>
+
+                  <template #item.amount="{ item }">
+                    {{ formatAmount(item.amount) }}
+                  </template>
+
+                  <template #item.status="{ item }">
+                    <v-chip
+                      size="small"
+                      :color="
+                        item.status === 'ACTIVE'
+                          ? 'success'
+                          : item.status === 'UNDER_REPAIR'
+                            ? 'warning'
+                            : 'grey'
+                      "
+                      variant="tonal"
+                    >
+                      {{ item.status?.replaceAll("_", " ") || "—" }}
+                    </v-chip>
+                  </template>
+                </v-data-table>
+              </div>
+            </v-window-item>
+
+            <!-- CURRENTLY USING -->
+            <v-window-item value="using">
+              <div class="py-4">
+                <div class="text-subtitle-1 font-weight-bold mb-1">
+                  Properties Currently Using
+                </div>
+
+                <div class="text-caption text-grey mb-3">
+                  Equipment currently assigned to this employee as the Selected
+                  User.
+                </div>
+
+                <v-data-table
+                  :headers="[
+                    { title: 'Property Number', key: 'propertyNumber' },
+                    { title: 'Item Name', key: 'itemName' },
+                    { title: 'Date Assigned', key: 'dateAssigned' },
+                    {
+                      title: 'Accountable Employee',
+                      key: 'accountableEmployeeName',
+                    },
+                    {
+                      title: 'Condition on Release',
+                      key: 'conditionOnRelease',
+                    },
+                  ]"
+                  :items="currentlyUsing"
+                  :loading="propertiesLoading"
+                  item-value="id"
+                  no-data-text="This employee has no currently assigned equipment."
+                >
+                  <template #item.dateAssigned="{ item }">
+                    {{ formatDate(item.dateAssigned) }}
+                  </template>
+
+                  <template #item.accountableEmployeeName="{ item }">
+                    {{ item.accountableEmployeeName || "—" }}
+                  </template>
+
+                  <template #item.conditionOnRelease="{ item }">
+                    {{ item.conditionOnRelease || "—" }}
+                  </template>
+                </v-data-table>
+              </div>
+            </v-window-item>
+
+            <!-- ASSIGNMENT HISTORY -->
+            <v-window-item value="history">
+              <div class="py-4">
+                <div class="text-subtitle-1 font-weight-bold mb-1">
+                  Assignment History
+                </div>
+
+                <div class="text-caption text-grey mb-3">
+                  Complete record of equipment assigned to this employee,
+                  including previously returned equipment.
+                </div>
+
+                <v-data-table
+                  :headers="[
+                    { title: 'Property Number', key: 'propertyNumber' },
+                    { title: 'Item Name', key: 'itemName' },
+                    { title: 'Date Assigned', key: 'dateAssigned' },
+                    { title: 'Date Returned', key: 'dateReturned' },
+                    {
+                      title: 'Condition on Release',
+                      key: 'conditionOnRelease',
+                    },
+                    { title: 'Condition on Return', key: 'conditionOnReturn' },
+                  ]"
+                  :items="assignmentHistory"
+                  :loading="propertiesLoading"
+                  item-value="id"
+                  no-data-text="No assignment history found for this employee."
+                >
+                  <template #item.dateAssigned="{ item }">
+                    {{ formatDate(item.dateAssigned) }}
+                  </template>
+
+                  <template #item.dateReturned="{ item }">
+                    <v-chip
+                      v-if="item.dateReturned"
+                      size="small"
+                      color="success"
+                      variant="tonal"
+                    >
+                      {{ formatDate(item.dateReturned) }}
+                    </v-chip>
+
+                    <v-chip v-else size="small" color="warning" variant="tonal">
+                      Not Returned
+                    </v-chip>
+                  </template>
+
+                  <template #item.conditionOnRelease="{ item }">
+                    {{ item.conditionOnRelease || "—" }}
+                  </template>
+
+                  <template #item.conditionOnReturn="{ item }">
+                    {{ item.conditionOnReturn || "—" }}
+                  </template>
+                </v-data-table>
+              </div>
+            </v-window-item>
+          </v-window>
+        </v-card-text>
+
+        <v-divider />
+
+        <v-card-actions class="pa-4">
+          <v-spacer />
+
+          <v-btn variant="outlined" @click="propertiesDialog = false">
+            Close
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <v-dialog v-model="dialog" max-width="600" persistent>
       <v-card rounded="lg">
         <v-card-title class="pa-5">

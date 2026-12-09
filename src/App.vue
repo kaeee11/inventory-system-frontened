@@ -6,6 +6,8 @@ import AcquisitionsView from "./components/AcquisitionsView.vue";
 import EmployeesView from "./components/EmployeesView.vue";
 import AssignmentsView from "./components/AssignmentsView.vue";
 import InventorySettingsView from "./components/InventorySettingsView.vue";
+import SuppliersView from "./components/SuppliersView.vue";
+import AccountabilityView from "./components/AccountabilityView.vue";
 
 const drawer = ref(true);
 const selectedMenu = ref("dashboard");
@@ -24,6 +26,11 @@ const menuItems = [
   },
   { title: "Acquisitions", icon: "mdi-cart-plus", value: "acquisitions" },
   { title: "Employees", icon: "mdi-account-group", value: "employees" },
+  {
+    title: "Accountability",
+    icon: "mdi-clipboard-list",
+    value: "accountability",
+  },
   { title: "Assignments", icon: "mdi-clipboard-account", value: "assignments" },
   { title: "Maintenance", icon: "mdi-tools", value: "maintenance" },
   {
@@ -236,6 +243,8 @@ onMounted(loadDashboard);
 
         <!-- EMPLOYEES -->
         <EmployeesView v-else-if="selectedMenu === 'employees'" />
+        <!-- ACCOUNTABILITY -->
+        <AccountabilityView v-else-if="selectedMenu === 'accountability'" />
 
         <!-- ASSIGNMENTS -->
         <AssignmentsView v-else-if="selectedMenu === 'assignments'" />
@@ -244,6 +253,8 @@ onMounted(loadDashboard);
         <InventorySettingsView
           v-else-if="selectedMenu === 'inventory-settings'"
         />
+        <!-- SUPPLIERS VIEW -->
+        <SuppliersView v-else-if="selectedMenu === 'suppliers'" />
 
         <!-- OTHER MODULES - TO BE DEVELOPED -->
         <v-card v-else rounded="lg" elevation="1" class="pa-8 text-center">
