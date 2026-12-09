@@ -1,94 +1,106 @@
-
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import api from './services/api'
-import InventoryView from './components/InventoryView.vue'
+import { ref, computed, onMounted } from "vue";
+import api from "./services/api";
+import InventoryView from "./components/InventoryView.vue";
+import AcquisitionsView from "./components/AcquisitionsView.vue";
+import EmployeesView from "./components/EmployeesView.vue";
+import AssignmentsView from "./components/AssignmentsView.vue";
+import InventorySettingsView from "./components/InventorySettingsView.vue";
 
-const drawer = ref(true)
-const selectedMenu = ref('dashboard')
+const drawer = ref(true);
+const selectedMenu = ref("dashboard");
 
-const items = ref([])
-const assignments = ref([])
-const loading = ref(false)
-const errorMessage = ref('')
+const items = ref([]);
+const assignments = ref([]);
+const loading = ref(false);
+const errorMessage = ref("");
 
 const menuItems = [
-  { title: 'Dashboard', icon: 'mdi-view-dashboard', value: 'dashboard' },
-  { title: 'Inventory', icon: 'mdi-package-variant-closed', value: 'inventory' },
-  { title: 'Acquisitions', icon: 'mdi-cart-plus', value: 'acquisitions' },
-  { title: 'Employees', icon: 'mdi-account-group', value: 'employees' },
-  { title: 'Assignments', icon: 'mdi-clipboard-account', value: 'assignments' },
-  { title: 'Maintenance', icon: 'mdi-tools', value: 'maintenance' },
-  { title: 'Categories & Item Types', icon: 'mdi-shape', value: 'categories' },
-  { title: 'Suppliers', icon: 'mdi-truck', value: 'suppliers' },
-]
+  { title: "Dashboard", icon: "mdi-view-dashboard", value: "dashboard" },
+  {
+    title: "Inventory",
+    icon: "mdi-package-variant-closed",
+    value: "inventory",
+  },
+  { title: "Acquisitions", icon: "mdi-cart-plus", value: "acquisitions" },
+  { title: "Employees", icon: "mdi-account-group", value: "employees" },
+  { title: "Assignments", icon: "mdi-clipboard-account", value: "assignments" },
+  { title: "Maintenance", icon: "mdi-tools", value: "maintenance" },
+  {
+    title: "Inventory Settings",
+    icon: "mdi-cog",
+    value: "inventory-settings",
+  },
+  { title: "Suppliers", icon: "mdi-truck", value: "suppliers" },
+];
 
-const totalEquipment = computed(() => items.value.length)
+const totalEquipment = computed(() => items.value.length);
 
-const activeEquipment = computed(() =>
-  items.value.filter(item => item.status === 'ACTIVE').length
-)
+const activeEquipment = computed(
+  () => items.value.filter((item) => item.status === "ACTIVE").length,
+);
 
-const underRepair = computed(() =>
-  items.value.filter(item => item.status === 'UNDER_REPAIR').length
-)
+const underRepair = computed(
+  () => items.value.filter((item) => item.status === "UNDER_REPAIR").length,
+);
 
-const assignedEquipment = computed(() =>
-  new Set(
-    assignments.value
-      .filter(assignment => assignment.dateReturned === null)
-      .map(assignment => assignment.itemId)
-  ).size
-)
+const assignedEquipment = computed(
+  () =>
+    new Set(
+      assignments.value
+        .filter((assignment) => assignment.dateReturned === null)
+        .map((assignment) => assignment.itemId),
+    ).size,
+);
 
 const dashboardCards = computed(() => [
   {
-    title: 'Total Equipment',
+    title: "Total Equipment",
     value: totalEquipment.value,
-    icon: 'mdi-package-variant',
-    color: 'primary',
+    icon: "mdi-package-variant",
+    color: "primary",
   },
   {
-    title: 'Active Equipment',
+    title: "Active Equipment",
     value: activeEquipment.value,
-    icon: 'mdi-check-circle',
-    color: 'success',
+    icon: "mdi-check-circle",
+    color: "success",
   },
   {
-    title: 'Assigned Equipment',
+    title: "Assigned Equipment",
     value: assignedEquipment.value,
-    icon: 'mdi-account-check',
-    color: 'info',
+    icon: "mdi-account-check",
+    color: "info",
   },
   {
-    title: 'Under Repair',
+    title: "Under Repair",
     value: underRepair.value,
-    icon: 'mdi-tools',
-    color: 'warning',
+    icon: "mdi-tools",
+    color: "warning",
   },
-])
+]);
 
 async function loadDashboard() {
-  loading.value = true
-  errorMessage.value = ''
+  loading.value = true;
+  errorMessage.value = "";
 
   try {
     const [itemsResponse, assignmentsResponse] = await Promise.all([
-      api.get('/items'),
-      api.get('/assignments'),
-    ])
+      api.get("/items"),
+      api.get("/assignments"),
+    ]);
 
-    items.value = itemsResponse.data
-    assignments.value = assignmentsResponse.data
+    items.value = itemsResponse.data;
+    assignments.value = assignmentsResponse.data;
   } catch (error) {
-    console.error('Dashboard loading error:', error)
-    errorMessage.value = 'Unable to load dashboard information.'
+    console.error("Dashboard loading error:", error);
+    errorMessage.value = "Unable to load dashboard information.";
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
-onMounted(loadDashboard)
+onMounted(loadDashboard);
 </script>
 
 <template>
@@ -99,10 +111,20 @@ onMounted(loadDashboard)
       theme="dark"
       width="260"
     >
-      <div class="pa-5">
-        <div class="text-h6 font-weight-bold">CHEDRO10</div>
-        <div class="text-caption text-grey-lighten-2">
-          Property & Inventory System
+      <div class="d-flex align-center pa-3" style="min-height: 72px">
+        <v-img
+          src="/logo.webp"
+          alt="CHED Official Logo"
+          width="52"
+          height="52"
+          max-width="52"
+          contain
+          class="mr-3"
+        />
+
+        <div>
+          <div class="text-subtitle-2 font-weight-bold">CHEDRO10</div>
+          <div class="text-caption">Property & Inventory System</div>
         </div>
       </div>
 
@@ -149,7 +171,6 @@ onMounted(loadDashboard)
 
     <v-main class="bg-background">
       <v-container fluid class="pa-6">
-
         <!-- DASHBOARD -->
         <div v-if="selectedMenu === 'dashboard'">
           <div class="mb-6">
@@ -186,7 +207,7 @@ onMounted(loadDashboard)
                 </div>
 
                 <div class="text-h4 font-weight-bold">
-                  {{ loading ? '...' : card.value }}
+                  {{ loading ? "..." : card.value }}
                 </div>
               </v-card>
             </v-col>
@@ -210,24 +231,32 @@ onMounted(loadDashboard)
         <!-- INVENTORY -->
         <InventoryView v-else-if="selectedMenu === 'inventory'" />
 
+        <!-- ACQUISITIONS -->
+        <AcquisitionsView v-else-if="selectedMenu === 'acquisitions'" />
+
+        <!-- EMPLOYEES -->
+        <EmployeesView v-else-if="selectedMenu === 'employees'" />
+
+        <!-- ASSIGNMENTS -->
+        <AssignmentsView v-else-if="selectedMenu === 'assignments'" />
+
+        <!-- INVENTORY SETTINGS VIEW -->
+        <InventorySettingsView
+          v-else-if="selectedMenu === 'inventory-settings'"
+        />
+
         <!-- OTHER MODULES - TO BE DEVELOPED -->
-        <v-card
-          v-else
-          rounded="lg"
-          elevation="1"
-          class="pa-8 text-center"
-        >
+        <v-card v-else rounded="lg" elevation="1" class="pa-8 text-center">
           <v-icon size="48" color="primary">mdi-tools</v-icon>
 
           <div class="text-h5 font-weight-bold mt-3">
-            {{ menuItems.find(item => item.value === selectedMenu)?.title }}
+            {{ menuItems.find((item) => item.value === selectedMenu)?.title }}
           </div>
 
           <div class="text-body-2 text-grey mt-2">
             This module is scheduled for development.
           </div>
         </v-card>
-
       </v-container>
     </v-main>
   </v-app>
