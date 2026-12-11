@@ -1,4 +1,3 @@
-
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import api from "../services/api";
@@ -17,8 +16,7 @@ const selectedEmployee = ref(null);
 const activePlantillaEmployees = computed(() =>
   employees.value.filter(
     (employee) =>
-      employee.employmentType === "PLANTILLA" &&
-      employee.isActive === true,
+      employee.employmentType === "PLANTILLA" && employee.isActive === true,
   ),
 );
 
@@ -34,8 +32,7 @@ const accountableEmployeeRows = computed(() => {
   return activePlantillaEmployees.value
     .map((employee) => {
       const employeeItems = accountableItems.value.filter(
-        (item) =>
-          String(item.accountableEmployeeId) === String(employee.id),
+        (item) => String(item.accountableEmployeeId) === String(employee.id),
       );
 
       const employeeAssignments = activeAssignments.value.filter(
@@ -81,9 +78,7 @@ const unassignedProperties = computed(() => {
     activeAssignments.value.map((assignment) => assignment.itemId),
   );
 
-  return accountableItems.value.filter(
-    (item) => !assignedIds.has(item.id),
-  );
+  return accountableItems.value.filter((item) => !assignedIds.has(item.id));
 });
 
 const selectedEmployeeItems = computed(() => {
@@ -91,8 +86,7 @@ const selectedEmployeeItems = computed(() => {
 
   return accountableItems.value.filter(
     (item) =>
-      String(item.accountableEmployeeId) ===
-      String(selectedEmployee.value.id),
+      String(item.accountableEmployeeId) === String(selectedEmployee.value.id),
   );
 });
 
@@ -142,9 +136,7 @@ async function loadAccountability() {
       ? employeesResponse.data
       : [];
 
-    items.value = Array.isArray(itemsResponse.data)
-      ? itemsResponse.data
-      : [];
+    items.value = Array.isArray(itemsResponse.data) ? itemsResponse.data : [];
 
     assignments.value = Array.isArray(assignmentsResponse.data)
       ? assignmentsResponse.data
@@ -185,7 +177,6 @@ function formatDate(value) {
   });
 }
 
-
 function escapeHtml(value) {
   return String(value ?? "—").replace(/[&<>"']/g, (character) => {
     const entities = {
@@ -211,53 +202,95 @@ function getActiveAssignment(itemId) {
   );
 }
 
-function buildReportTable(rows) {
+function buildReportTable(rows, personName, isActualUser = false) {
   if (!rows.length) {
-    return '<tr><td colspan="10" class="empty">No records found.</td></tr>';
+    return `
+      <tr>
+        <td colspan="${isActualUser ? 5 : 4}" class="empty">
+          No records found.
+        </td>
+      </tr>
+    `;
   }
 
   return rows
-    .map((row, index) => `
+    .map(
+      (row, index) => `
       <tr>
         <td>${index + 1}</td>
+        ${
+          isActualUser
+            ? `<td>${escapeHtml(row.actualUser)}</td>`
+            : `<td>${escapeHtml(personName)}</td>`
+        }
         <td>${escapeHtml(row.propertyNumber)}</td>
         <td>${escapeHtml(row.itemName)}</td>
-        <td>${escapeHtml(row.description)}</td>
-        <td>${escapeHtml(row.itemTypeName)}</td>
-        <td>${escapeHtml(row.serialNumber)}</td>
-        <td class="amount">${escapeHtml(formatAmount(row.amount))}</td>
-        <td>${escapeHtml(row.actualUser)}</td>
-        <td>${escapeHtml(formatDate(row.dateAssigned))}</td>
-        <td>${escapeHtml(row.status)}</td>
+        ${
+          isActualUser
+            ? `<td class="amount">${escapeHtml(formatAmount(row.amount))}</td>`
+            : `<td class="amount">${escapeHtml(formatAmount(row.amount))}</td>`
+        }
       </tr>
-    `)
+    `,
+    )
     .join("");
 }
 
-function reportSection(title, subtitle, rows) {
+function reportSection(employee, rows) {
   return `
-    <section class="report-section">
-      <h2>${escapeHtml(title)}</h2>
-      ${subtitle ? `<p class="section-subtitle">${escapeHtml(subtitle)}</p>` : ""}
-      <table>
-        <thead>
-          <tr>
-            <th>No.</th>
-            <th>Property Number</th>
-            <th>Equipment</th>
-            <th>Description</th>
-            <th>Item Type</th>
-            <th>Serial Number</th>
-            <th>Amount</th>
-            <th>Actual User</th>
-            <th>Date Assigned</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>${buildReportTable(rows)}</tbody>
-      </table>
-      <p class="section-total">Number of properties: <strong>${rows.length}</strong></p>
-    </section>
+    <div class="two-column-report">
+
+      <section class="report-column">
+        <h2>ACCOUNTABLE PERSON</h2>
+        <p class="person-name">${escapeHtml(employee.fullName)}</p>
+        <p class="person-position">${escapeHtml(employee.position || "—")}</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Accountable Person</th>
+              <th>Property Number</th>
+              <th>Equipment</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${buildReportTable(rows, employee.fullName)}
+          </tbody>
+        </table>
+
+        <p class="section-total">
+          Number of properties: <strong>${rows.length}</strong>
+        </p>
+      </section>
+
+      <section class="report-column">
+        <h2>ACTUAL USER</h2>
+        <p class="person-name">Employees Currently Using Equipment</p>
+        <p class="person-position">Plantilla and COS Employees</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Actual User</th>
+              <th>Property Number</th>
+              <th>Equipment</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${buildReportTable(rows, "", true)}
+          </tbody>
+        </table>
+
+        <p class="section-total">
+          Number of properties: <strong>${rows.length}</strong>
+        </p>
+      </section>
+
+    </div>
   `;
 }
 
@@ -305,12 +338,86 @@ function createPrintDocument(title, sections) {
           .report-date { text-align: right; margin: 0 0 16px; }
           .report-section { margin: 0 0 22px; }
           tr { break-inside: avoid; }
-          .report-section h2 {
-            font-size: 11px;
-            margin: 12px 0 3px;
-            border-bottom: 1px solid #555;
-            padding-bottom: 4px;
-          }
+          .report-section .two-column-report {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.report-column {
+  min-width: 0;
+}
+
+.report-column h2 {
+  font-size: 11px;
+  text-align: center;
+  background: #eaeaea;
+  border: 1px solid #777;
+  padding: 7px 4px;
+  margin: 0 0 8px;
+}
+
+.person-name {
+  font-weight: bold;
+  text-align: center;
+  margin: 4px 0;
+}
+
+.person-position {
+  text-align: center;
+  font-size: 8px;
+  margin: 2px 0 8px;
+}
+
+.report-column table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 8px;
+}
+
+.report-column th,
+.report-column td {
+  border: 1px solid #777;
+  padding: 5px 3px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.report-column th {
+  background: #eaeaea;
+}
+
+.report-column th:first-child {
+  width: 7%;
+}
+
+.report-column th:last-child {
+  width: 15%;
+}
+
+.amount {
+  text-align: right !important;
+}
+
+.empty {
+  text-align: center !important;
+  padding: 14px !important;
+}
+
+.section-total {
+  text-align: right;
+  margin: 6px 0 0;
+  font-size: 8px;
+}
+
+@media print {
+  .two-column-report {
+    grid-template-columns: 1fr 1fr;
+  }
+}
           .section-subtitle { margin: 2px 0 7px; }
           table { width: 100%; border-collapse: collapse; table-layout: fixed; }
           th, td {
@@ -383,7 +490,6 @@ function createPrintDocument(title, sections) {
   printWindow.document.close();
 }
 
-
 function printSelectedEmployeeReport() {
   if (!selectedEmployee.value) return;
 
@@ -410,11 +516,7 @@ function printSelectedEmployeeReport() {
     "Coverage: All properties under this employee's accountability, regardless of whether the actual user is Plantilla or COS.",
   ].join(" | ");
 
-  const section = reportSection(
-    "Individual Property Accountability Profile",
-    subtitle,
-    rows,
-  );
+  const section = reportSection(employee, rows);
 
   createPrintDocument(
     `Property Accountability - ${employee.fullName}`,
@@ -430,9 +532,7 @@ onMounted(loadAccountability);
     <!-- PAGE HEADER -->
     <div class="d-flex flex-wrap align-center justify-space-between mb-6 ga-3">
       <div>
-        <div class="text-h5 font-weight-bold">
-          Accountability Management
-        </div>
+        <div class="text-h5 font-weight-bold">Accountability Management</div>
 
         <div class="text-body-2 text-grey-darken-1">
           Monitor equipment under the accountability of Plantilla employees.
@@ -451,12 +551,7 @@ onMounted(loadAccountability);
     </div>
 
     <!-- ERROR -->
-    <v-alert
-      v-if="errorMessage"
-      type="error"
-      variant="tonal"
-      class="mb-4"
-    >
+    <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
       {{ errorMessage }}
     </v-alert>
 
@@ -464,9 +559,7 @@ onMounted(loadAccountability);
     <v-row class="mb-2">
       <v-col cols="12" sm="6" md="3">
         <v-card rounded="lg" elevation="1" class="pa-4">
-          <v-icon color="primary" size="30">
-            mdi-account-tie
-          </v-icon>
+          <v-icon color="primary" size="30"> mdi-account-tie </v-icon>
 
           <div class="text-body-2 text-grey mt-2">
             Active Accountable Employees
@@ -480,9 +573,7 @@ onMounted(loadAccountability);
 
       <v-col cols="12" sm="6" md="3">
         <v-card rounded="lg" elevation="1" class="pa-4">
-          <v-icon color="info" size="30">
-            mdi-package-variant
-          </v-icon>
+          <v-icon color="info" size="30"> mdi-package-variant </v-icon>
 
           <div class="text-body-2 text-grey mt-2">
             Properties Under Accountability
@@ -496,9 +587,7 @@ onMounted(loadAccountability);
 
       <v-col cols="12" sm="6" md="3">
         <v-card rounded="lg" elevation="1" class="pa-4">
-          <v-icon color="success" size="30">
-            mdi-account-group
-          </v-icon>
+          <v-icon color="success" size="30"> mdi-account-group </v-icon>
 
           <div class="text-body-2 text-grey mt-2">
             Employees Using Equipment
@@ -516,9 +605,7 @@ onMounted(loadAccountability);
             mdi-package-variant-closed
           </v-icon>
 
-          <div class="text-body-2 text-grey mt-2">
-            Not Currently Assigned
-          </div>
+          <div class="text-body-2 text-grey mt-2">Not Currently Assigned</div>
 
           <div class="text-h4 font-weight-bold">
             {{ loading ? "..." : unassignedProperties.length }}
@@ -562,7 +649,12 @@ onMounted(loadAccountability);
           { title: 'Position', key: 'position' },
           { title: 'Properties', key: 'propertyCount', align: 'center' },
           { title: 'Employees Using', key: 'userCount', align: 'center' },
-          { title: 'Actions', key: 'actions', sortable: false, align: 'center' },
+          {
+            title: 'Actions',
+            key: 'actions',
+            sortable: false,
+            align: 'center',
+          },
         ]"
         :items="accountableEmployeeRows"
         :loading="loading"
@@ -687,8 +779,8 @@ onMounted(loadAccountability);
             variant="tonal"
             class="mb-4"
           >
-            No employees are currently using equipment under this
-            accountable employee.
+            No employees are currently using equipment under this accountable
+            employee.
           </v-alert>
 
           <v-expansion-panels v-else variant="accordion" class="mb-6">
@@ -697,7 +789,9 @@ onMounted(loadAccountability);
               :key="user.employeeId"
             >
               <v-expansion-panel-title>
-                <div class="d-flex align-center justify-space-between w-100 pr-3">
+                <div
+                  class="d-flex align-center justify-space-between w-100 pr-3"
+                >
                   <div>
                     <div class="font-weight-medium">
                       {{ user.employeeName }}
@@ -725,10 +819,7 @@ onMounted(loadAccountability);
                   </thead>
 
                   <tbody>
-                    <tr
-                      v-for="property in user.properties"
-                      :key="property.id"
-                    >
+                    <tr v-for="property in user.properties" :key="property.id">
                       <td>{{ property.propertyNumber }}</td>
                       <td>{{ property.itemName }}</td>
                       <td>{{ formatDate(property.dateAssigned) }}</td>
@@ -758,10 +849,7 @@ onMounted(loadAccountability);
             </thead>
 
             <tbody>
-              <tr
-                v-for="item in selectedEmployeeItems"
-                :key="item.id"
-              >
+              <tr v-for="item in selectedEmployeeItems" :key="item.id">
                 <td>{{ item.propertyNumber }}</td>
                 <td>{{ item.itemName }}</td>
                 <td>{{ item.itemTypeName || "—" }}</td>

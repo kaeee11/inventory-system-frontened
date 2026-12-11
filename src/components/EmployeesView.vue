@@ -539,7 +539,11 @@ onMounted(loadEmployees);
             size="small"
             variant="tonal"
           >
-            {{ item.employmentType === "COS" ? "Contract of Service" : "Plantilla" }}
+            {{
+              item.employmentType === "COS"
+                ? "Contract of Service"
+                : "Plantilla"
+            }}
           </v-chip>
         </template>
 
@@ -632,8 +636,9 @@ onMounted(loadEmployees);
             density="comfortable"
             class="mb-4"
           >
-            This employee is a Contract of Service employee. Equipment accountability is
-            recorded separately under the responsible Plantilla employee.
+            This employee is a Contract of Service employee. Equipment
+            accountability is recorded separately under the responsible
+            Plantilla employee.
           </v-alert>
 
           <v-progress-linear
@@ -702,6 +707,7 @@ onMounted(loadEmployees);
                     { title: 'Property Number', key: 'propertyNumber' },
                     { title: 'Item Name', key: 'itemName' },
                     { title: 'Item Type', key: 'itemTypeName' },
+                    { title: 'Actual User', key: 'actualUserName' },
                     { title: 'Serial Number', key: 'serialNumber' },
                     { title: 'Amount', key: 'amount', align: 'end' },
                     { title: 'Status', key: 'status' },
@@ -714,7 +720,14 @@ onMounted(loadEmployees);
                   <template #item.serialNumber="{ item }">
                     {{ item.serialNumber || "—" }}
                   </template>
-
+                  <template #item.actualUserName="{ item }">
+                    <span v-if="item.actualUserName">
+                      {{ item.actualUserName }}
+                    </span>
+                    <v-chip v-else size="small" color="grey" variant="tonal">
+                      Unassigned
+                    </v-chip>
+                  </template>
                   <template #item.amount="{ item }">
                     {{ formatAmount(item.amount) }}
                   </template>
@@ -915,8 +928,8 @@ onMounted(loadEmployees);
 
           <v-alert type="info" variant="tonal" density="comfortable">
             Only active Plantilla employees can be designated as Accountable
-            Employees for inventory equipment. Contract of Service employees can still be
-            selected as equipment users.
+            Employees for inventory equipment. Contract of Service employees can
+            still be selected as equipment users.
           </v-alert>
         </v-card-text>
 
