@@ -185,6 +185,243 @@ function formatDate(value) {
   });
 }
 
+
+function escapeHtml(value) {
+  return String(value ?? "—").replace(/[&<>"']/g, (character) => {
+    const entities = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character];
+  });
+}
+
+function getEmployee(employeeId) {
+  return employees.value.find(
+    (employee) => String(employee.id) === String(employeeId),
+  );
+}
+
+function getActiveAssignment(itemId) {
+  return activeAssignments.value.find(
+    (assignment) => String(assignment.itemId) === String(itemId),
+  );
+}
+
+function buildReportTable(rows) {
+  if (!rows.length) {
+    return '<tr><td colspan="10" class="empty">No records found.</td></tr>';
+  }
+
+  return rows
+    .map((row, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${escapeHtml(row.propertyNumber)}</td>
+        <td>${escapeHtml(row.itemName)}</td>
+        <td>${escapeHtml(row.description)}</td>
+        <td>${escapeHtml(row.itemTypeName)}</td>
+        <td>${escapeHtml(row.serialNumber)}</td>
+        <td class="amount">${escapeHtml(formatAmount(row.amount))}</td>
+        <td>${escapeHtml(row.actualUser)}</td>
+        <td>${escapeHtml(formatDate(row.dateAssigned))}</td>
+        <td>${escapeHtml(row.status)}</td>
+      </tr>
+    `)
+    .join("");
+}
+
+function reportSection(title, subtitle, rows) {
+  return `
+    <section class="report-section">
+      <h2>${escapeHtml(title)}</h2>
+      ${subtitle ? `<p class="section-subtitle">${escapeHtml(subtitle)}</p>` : ""}
+      <table>
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>Property Number</th>
+            <th>Equipment</th>
+            <th>Description</th>
+            <th>Item Type</th>
+            <th>Serial Number</th>
+            <th>Amount</th>
+            <th>Actual User</th>
+            <th>Date Assigned</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>${buildReportTable(rows)}</tbody>
+      </table>
+      <p class="section-total">Number of properties: <strong>${rows.length}</strong></p>
+    </section>
+  `;
+}
+
+function createPrintDocument(title, sections) {
+  const reportDate = new Date().toLocaleDateString("en-PH", {
+    year: "numeric",
+    month: "long",
+    day: "2-digit",
+  });
+
+  const printWindow = window.open("", "_blank", "width=1200,height=800");
+
+  if (!printWindow) {
+    errorMessage.value =
+      "The report window was blocked. Please allow pop-ups for this site and try again.";
+    return;
+  }
+
+  const html = `
+    <!DOCTYPE html>
+    <html lang="en">
+      <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>${escapeHtml(title)}</title>
+        <style>
+          @page { size: A4 landscape; margin: 12mm; }
+          * { box-sizing: border-box; }
+          body {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #222;
+            font-size: 9px;
+            margin: 0;
+          }
+          .office-heading { text-align: center; margin-bottom: 18px; }
+          .office-heading h1 { font-size: 15px; margin: 0 0 4px; }
+          .office-heading p { font-size: 10px; margin: 2px 0; }
+          .report-title {
+            text-align: center;
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin: 14px 0 5px;
+          }
+          .report-date { text-align: right; margin: 0 0 16px; }
+          .report-section { margin: 0 0 22px; }
+          tr { break-inside: avoid; }
+          .report-section h2 {
+            font-size: 11px;
+            margin: 12px 0 3px;
+            border-bottom: 1px solid #555;
+            padding-bottom: 4px;
+          }
+          .section-subtitle { margin: 2px 0 7px; }
+          table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+          th, td {
+            border: 1px solid #777;
+            padding: 5px 4px;
+            text-align: left;
+            vertical-align: top;
+            overflow-wrap: anywhere;
+          }
+          th { background: #eaeaea; font-weight: bold; }
+          th:nth-child(1) { width: 4%; }
+          th:nth-child(2) { width: 11%; }
+          th:nth-child(3) { width: 11%; }
+          th:nth-child(4) { width: 14%; }
+          th:nth-child(5) { width: 9%; }
+          th:nth-child(6) { width: 9%; }
+          th:nth-child(7) { width: 8%; }
+          th:nth-child(8) { width: 14%; }
+          th:nth-child(9) { width: 8%; }
+          th:nth-child(10) { width: 12%; }
+          .amount { text-align: right; }
+          .empty { text-align: center; padding: 14px; }
+          .section-total { text-align: right; margin: 6px 0 0; }
+          .signature-area {
+            display: flex;
+            justify-content: space-between;
+            gap: 50px;
+            margin-top: 42px;
+            page-break-inside: avoid;
+          }
+          .signature { width: 45%; text-align: center; }
+          .signature-line { border-top: 1px solid #222; padding-top: 5px; margin-top: 35px; }
+          .signature small { display: block; margin-top: 3px; }
+          @media print {
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          }
+        </style>
+      </head>
+      <body>
+        <header class="office-heading">
+          <h1>COMMISSION ON HIGHER EDUCATION</h1>
+          <p>CHEDRO10</p>
+          <p>Cagayan de Oro City</p>
+        </header>
+        <div class="report-title">${escapeHtml(title)}</div>
+        <p class="report-date">Report Date: ${escapeHtml(reportDate)}</p>
+        ${sections}
+        <div class="signature-area">
+          <div class="signature">
+            <div class="signature-line">Prepared by</div>
+            <small>Supply / Property Unit</small>
+          </div>
+          <div class="signature">
+            <div class="signature-line">Reviewed / Noted by</div>
+            <small>Authorized Official</small>
+          </div>
+        </div>
+        <script>
+          window.addEventListener("load", () => {
+            window.focus();
+            window.print();
+          });
+        <\/script>
+      </body>
+    </html>
+  `;
+
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
+}
+
+
+function printSelectedEmployeeReport() {
+  if (!selectedEmployee.value) return;
+
+  const employee = selectedEmployee.value;
+  const rows = selectedEmployeeItems.value.map((item) => {
+    const assignment = getActiveAssignment(item.id);
+    const actualEmployee = assignment
+      ? getEmployee(assignment.employeeId)
+      : null;
+
+    return {
+      ...item,
+      actualUser: assignment
+        ? `${assignment.employeeName} (${actualEmployee?.employmentType || "Employee"})`
+        : "Not currently assigned",
+      dateAssigned: assignment?.dateAssigned,
+    };
+  });
+
+  const subtitle = [
+    `Accountable Employee: ${employee.fullName}`,
+    `Position: ${employee.position || "—"}`,
+    `Employee ID: ${employee.id}`,
+    "Coverage: All properties under this employee's accountability, regardless of whether the actual user is Plantilla or COS.",
+  ].join(" | ");
+
+  const section = reportSection(
+    "Individual Property Accountability Profile",
+    subtitle,
+    rows,
+  );
+
+  createPrintDocument(
+    `Property Accountability - ${employee.fullName}`,
+    section,
+  );
+}
+
 onMounted(loadAccountability);
 </script>
 
@@ -377,9 +614,19 @@ onMounted(loadAccountability);
               </div>
             </div>
 
-            <v-chip color="info" variant="tonal">
-              Accountable Employee
-            </v-chip>
+            <div class="d-flex align-center ga-2 flex-wrap">
+              <v-chip color="info" variant="tonal">
+                Accountable Employee
+              </v-chip>
+              <v-btn
+                color="primary"
+                prepend-icon="mdi-printer"
+                :disabled="!selectedEmployee"
+                @click="printSelectedEmployeeReport"
+              >
+                Print This Employee's Report
+              </v-btn>
+            </div>
           </div>
         </v-card-title>
 

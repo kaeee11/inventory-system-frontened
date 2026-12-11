@@ -105,7 +105,7 @@ const activeEmployees = computed(() =>
     .map((employee) => ({
       ...employee,
       displayLabel: `${employee.fullName} - ${
-        employee.employmentType === "JO" ? "Job Order" : "Plantilla"
+        employee.employmentType === "COS" ? "Job Order" : "Plantilla"
       }`,
     })),
 );
@@ -123,8 +123,8 @@ const selectedEmployee = computed(
     ) || null,
 );
 
-const isSelectedUserJO = computed(
-  () => selectedEmployee.value?.employmentType === "JO",
+const isSelectedUserCOS = computed(
+  () => selectedEmployee.value?.employmentType === "COS",
 );
 
 const selectedItem = computed(
@@ -140,7 +140,7 @@ watch(
 
     if (employee?.employmentType === "PLANTILLA") {
       assignForm.value.accountableEmployeeId = employee.id;
-    } else if (employee?.employmentType === "JO") {
+    } else if (employee?.employmentType === "COS") {
       const existingAccountable = selectedItem.value?.accountableEmployeeId;
 
       assignForm.value.accountableEmployeeId = plantillaEmployees.value.some(
@@ -157,7 +157,7 @@ watch(
 watch(
   () => assignForm.value.itemId,
   () => {
-    if (isSelectedUserJO.value) {
+    if (isSelectedUserCOS.value) {
       const existingAccountable = selectedItem.value?.accountableEmployeeId;
 
       if (plantillaEmployees.value.some((e) => e.id === existingAccountable)) {
@@ -247,9 +247,9 @@ async function saveAssignment() {
     return;
   }
 
-  if (isSelectedUserJO.value && !assignForm.value.accountableEmployeeId) {
+  if (isSelectedUserCOS.value && !assignForm.value.accountableEmployeeId) {
     formError.value =
-      "Please select a Plantilla Accountable Employee for the JO user.";
+      "Please select a Plantilla Accountable Employee for the COS user.";
     return;
   }
 
@@ -259,7 +259,7 @@ async function saveAssignment() {
     dateAssigned: assignForm.value.dateAssigned,
     conditionOnRelease: assignForm.value.conditionOnRelease,
     remarks: assignForm.value.remarks.trim() || null,
-    accountableEmployeeId: isSelectedUserJO.value
+    accountableEmployeeId: isSelectedUserCOS.value
       ? assignForm.value.accountableEmployeeId
       : null,
   };
@@ -618,11 +618,11 @@ onMounted(() => loadData());
             class="mb-2"
           />
 
-          <!-- JO ACCOUNTABILITY -->
+          <!-- COS ACCOUNTABILITY -->
           <v-expand-transition>
-            <div v-if="isSelectedUserJO">
+            <div v-if="isSelectedUserCOS">
               <v-alert type="info" variant="tonal" class="mb-4">
-                The selected user is a Job Order employee. An active Plantilla
+                The selected user is a COS employee. An active Plantilla
                 employee must be designated as the Accountable Employee.
               </v-alert>
 

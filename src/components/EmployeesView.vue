@@ -107,8 +107,8 @@ const plantillaCount = computed(
   () => employees.value.filter((e) => e.employmentType === "PLANTILLA").length,
 );
 
-const joCount = computed(
-  () => employees.value.filter((e) => e.employmentType === "JO").length,
+const cosCount = computed(
+  () => employees.value.filter((e) => e.employmentType === "COS").length,
 );
 
 const activeCount = computed(
@@ -345,7 +345,7 @@ onMounted(loadEmployees);
       <div>
         <div class="text-h5 font-weight-bold">Employees</div>
         <div class="text-body-2 text-grey-darken-1">
-          Manage CHEDRO10 Plantilla and Job Order employees.
+          Manage CHEDRO10 Plantilla and Contract of Service employees.
         </div>
       </div>
 
@@ -419,9 +419,9 @@ onMounted(loadEmployees);
       <v-col cols="12" sm="6" md="3">
         <v-card rounded="lg" elevation="1" class="pa-4">
           <v-icon color="warning" size="30">mdi-account-clock</v-icon>
-          <div class="text-body-2 text-grey mt-2">Job Order</div>
+          <div class="text-body-2 text-grey mt-2">Contract of Service</div>
           <div class="text-h4 font-weight-bold">
-            {{ loading ? "..." : joCount }}
+            {{ loading ? "..." : cosCount }}
           </div>
         </v-card>
       </v-col>
@@ -460,7 +460,7 @@ onMounted(loadEmployees);
             :items="[
               { title: 'All Employment Types', value: 'ALL' },
               { title: 'Plantilla', value: 'PLANTILLA' },
-              { title: 'Job Order', value: 'JO' },
+              { title: 'Contract of Service', value: 'COS' },
             ]"
             label="Employment Type"
             variant="outlined"
@@ -539,7 +539,7 @@ onMounted(loadEmployees);
             size="small"
             variant="tonal"
           >
-            {{ item.employmentType === "JO" ? "Job Order" : "Plantilla" }}
+            {{ item.employmentType === "COS" ? "Contract of Service" : "Plantilla" }}
           </v-chip>
         </template>
 
@@ -613,8 +613,8 @@ onMounted(loadEmployees);
                 }}
                 •
                 {{
-                  selectedPropertiesEmployee?.employmentType === "JO"
-                    ? "Job Order"
+                  selectedPropertiesEmployee?.employmentType === "COS"
+                    ? "Contract of Service"
                     : "Plantilla"
                 }}
               </div>
@@ -626,13 +626,13 @@ onMounted(loadEmployees);
 
         <v-card-text class="pa-5">
           <v-alert
-            v-if="selectedPropertiesEmployee?.employmentType === 'JO'"
+            v-if="selectedPropertiesEmployee?.employmentType === 'COS'"
             type="info"
             variant="tonal"
             density="comfortable"
             class="mb-4"
           >
-            This employee is a Job Order employee. Equipment accountability is
+            This employee is a Contract of Service employee. Equipment accountability is
             recorded separately under the responsible Plantilla employee.
           </v-alert>
 
@@ -906,7 +906,7 @@ onMounted(loadEmployees);
             v-model="form.employmentType"
             :items="[
               { title: 'Plantilla', value: 'PLANTILLA' },
-              { title: 'Job Order (JO)', value: 'JO' },
+              { title: 'Contract of Service (COS)', value: 'COS' },
             ]"
             label="Employment Type *"
             variant="outlined"
@@ -915,7 +915,7 @@ onMounted(loadEmployees);
 
           <v-alert type="info" variant="tonal" density="comfortable">
             Only active Plantilla employees can be designated as Accountable
-            Employees for inventory equipment. Job Order employees can still be
+            Employees for inventory equipment. Contract of Service employees can still be
             selected as equipment users.
           </v-alert>
         </v-card-text>
