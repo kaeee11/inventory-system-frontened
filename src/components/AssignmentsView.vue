@@ -1,3 +1,4 @@
+
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import api from "../services/api";
@@ -25,6 +26,8 @@ function emptyAssignmentForm() {
     itemId: null,
     employeeId: null,
     accountableEmployeeId: null,
+    floor: null,
+    officeRoom: "",
     dateAssigned: today,
     conditionOnRelease: "Good",
     remarks: "",
@@ -105,7 +108,9 @@ const activeEmployees = computed(() =>
     .map((employee) => ({
       ...employee,
       displayLabel: `${employee.fullName} - ${
-        employee.employmentType === "COS" ? "Job Order" : "Plantilla"
+        employee.employmentType === "COS"
+          ? "Contract of Service (COS)"
+          : "Plantilla"
       }`,
     })),
 );
@@ -185,6 +190,8 @@ const displayedAssignments = computed(() => {
       assignment.itemName,
       assignment.employeeName,
       assignment.accountableEmployeeName,
+      assignment.floor,
+      assignment.officeRoom,
     ]
       .filter(Boolean)
       .some((value) => value.toLowerCase().includes(keyword)),
@@ -242,6 +249,12 @@ async function saveAssignment() {
     return;
   }
 
+  if (!assignForm.value.floor) {
+    formError.value =
+      "Please select the floor where the equipment will be located.";
+    return;
+  }
+
   if (!assignForm.value.dateAssigned) {
     formError.value = "Assignment date is required.";
     return;
@@ -258,6 +271,8 @@ async function saveAssignment() {
     employeeId: assignForm.value.employeeId,
     dateAssigned: assignForm.value.dateAssigned,
     conditionOnRelease: assignForm.value.conditionOnRelease,
+    floor: assignForm.value.floor,
+    officeRoom: assignForm.value.officeRoom.trim() || null,
     remarks: assignForm.value.remarks.trim() || null,
     accountableEmployeeId: isSelectedUserCOS.value
       ? assignForm.value.accountableEmployeeId
@@ -349,6 +364,16 @@ function formatDate(value) {
     month: "short",
     day: "2-digit",
   });
+}
+
+function formatFloor(value) {
+  const floors = {
+    FIRST_FLOOR: "First Floor",
+    SECOND_FLOOR: "Second Floor",
+    THIRD_FLOOR: "Third Floor",
+  };
+
+  return floors[value] || value || "—";
 }
 
 onMounted(() => loadData());
@@ -497,6 +522,8 @@ onMounted(() => loadData());
                   title: 'Accountable Employee',
                   key: 'accountableEmployeeName',
                 },
+                { title: 'Floor', key: 'floor' },
+                { title: 'Office / Room', key: 'officeRoom' },
                 { title: 'Date Assigned', key: 'dateAssigned' },
                 { title: 'Condition', key: 'conditionOnRelease' },
                 {
@@ -514,6 +541,8 @@ onMounted(() => loadData());
                   title: 'Accountable Employee',
                   key: 'accountableEmployeeName',
                 },
+                { title: 'Floor', key: 'floor' },
+                { title: 'Office / Room', key: 'officeRoom' },
                 { title: 'Date Assigned', key: 'dateAssigned' },
                 { title: 'Date Returned', key: 'dateReturned' },
                 { title: 'Condition on Return', key: 'conditionOnReturn' },
@@ -532,6 +561,14 @@ onMounted(() => loadData());
 
         <template #item.accountableEmployeeName="{ item }">
           {{ item.accountableEmployeeName || "—" }}
+        </template>
+
+        <template #item.floor="{ item }">
+          {{ formatFloor(item.floor) }}
+        </template>
+
+        <template #item.officeRoom="{ item }">
+          {{ item.officeRoom || "—" }}
         </template>
 
         <template #item.dateAssigned="{ item }">
@@ -639,6 +676,38 @@ onMounted(() => loadData());
               />
             </div>
           </v-expand-transition>
+
+          <v-divider class="my-4" />
+
+          <div class="text-subtitle-2 font-weight-bold mb-3">
+            Equipment Location
+          </div>
+
+          <v-select
+            v-model="assignForm.floor"
+            :items="[
+              { title: 'First Floor', value: 'FIRST_FLOOR' },
+              { title: 'Second Floor', value: 'SECOND_FLOOR' },
+              { title: 'Third Floor', value: 'THIRD_FLOOR' },
+            ]"
+            item-title="title"
+            item-value="value"
+            label="Floor *"
+            variant="outlined"
+            density="comfortable"
+            class="mb-2"
+          />
+
+          <v-text-field
+            v-model="assignForm.officeRoom"
+            label="Office / Room"
+            placeholder="e.g. Administrative Division, Room 203"
+            variant="outlined"
+            density="comfortable"
+            maxlength="150"
+            counter="150"
+            class="mb-2"
+          />
 
           <v-text-field
             v-model="assignForm.dateAssigned"

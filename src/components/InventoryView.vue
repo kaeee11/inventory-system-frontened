@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import api from "../services/api";
+import PropertyStickerDialog from "./PropertyStickerDialog.vue";
 
 const items = ref([]);
 const categories = ref([]);
@@ -22,6 +23,13 @@ const formDialog = ref(false);
 const editDialog = ref(false);
 const editing = ref(false);
 const editError = ref("");
+const stickerDialog = ref(false);
+const stickerItem = ref(null);
+
+function openSticker(item) {
+  stickerItem.value = { ...item };
+  stickerDialog.value = true;
+}
 
 const editItem = ref({
   id: null,
@@ -80,6 +88,7 @@ const headers = [
   { title: "Category", key: "categoryName" },
   { title: "Item Type", key: "itemTypeName" },
   { title: "Amount", key: "amount", align: "end" },
+  { title: "Date Added", key: "createdAt" },
   { title: "Status", key: "status" },
   { title: "Actions", key: "actions", sortable: false },
 ];
@@ -291,13 +300,16 @@ function formatAmount(amount) {
   }).format(amount ?? 0);
 }
 
-function formatDate(date) {
+function formatDateTime(date) {
   if (!date) return "—";
 
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-PH", {
+  return new Date(date).toLocaleString("en-PH", {
     year: "numeric",
     month: "short",
-    day: "numeric",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
   });
 }
 
@@ -412,12 +424,24 @@ async function saveExistingItem() {
 
     await api.post("/items/existing", payload);
 
+    // Preserve the saved details for printing.
+    const savedStickerItem = {
+      propertyNumber: form.propertyNumber,
+      itemName: form.itemName,
+      serialNumber: form.serialNumber,
+      amount: form.amount,
+      datePurchased: form.datePurchased,
+    };
+
     formDialog.value = false;
     resetNewItem();
 
     await loadItems();
 
     successMessage.value = "Existing equipment registered successfully.";
+
+    // Offer the property sticker immediately after registration.
+    openSticker(savedStickerItem);
   } catch (error) {
     console.error("Existing equipment registration failed:", error);
 
@@ -602,6 +626,9 @@ onMounted(async () => {
         hover
         items-per-page="10"
       >
+        <template #item.createdAt="{ item }">
+          {{ formatDateTime(item.createdAt) }}
+        </template>
         <template #item.amount="{ item }">
           {{ formatAmount(item.amount) }}
         </template>
@@ -625,7 +652,14 @@ onMounted(async () => {
             title="View equipment details"
             @click="viewItem(item)"
           />
-
+          <v-btn
+            icon="mdi-printer"
+            variant="text"
+            color="success"
+            size="small"
+            title="Print property sticker"
+            @click="openSticker(item)"
+          />
           <v-btn
             icon="mdi-pencil"
             variant="text"
@@ -790,7 +824,6 @@ onMounted(async () => {
 
     <!-- ADD EXISTING EQUIPMENT DIALOG -->
     <v-dialog v-model="formDialog" max-width="950" persistent scrollable>
-      
       <v-card rounded="lg">
         <v-card-title class="pa-5">
           <div class="text-h6 font-weight-bold">Add Existing Equipment</div>
@@ -1041,250 +1074,238 @@ onMounted(async () => {
       </v-card>
     </v-dialog>
 
-<!-- EDIT EQUIPMENT DIALOG -->
-<v-dialog
-  v-model="editDialog"
-  max-width="950"
-  persistent
-  scrollable
->
-  <v-card rounded="lg">
-    <v-card-title class="pa-5">
-      <div class="text-h6 font-weight-bold">
-        Edit Equipment
-      </div>
-      <div class="text-caption text-grey">
-        Update the information of an existing equipment record.
-      </div>
-    </v-card-title>
+    <!-- EDIT EQUIPMENT DIALOG -->
+    <v-dialog v-model="editDialog" max-width="950" persistent scrollable>
+      <v-card rounded="lg">
+        <v-card-title class="pa-5">
+          <div class="text-h6 font-weight-bold">Edit Equipment</div>
+          <div class="text-caption text-grey">
+            Update the information of an existing equipment record.
+          </div>
+        </v-card-title>
 
-    <v-divider />
+        <v-divider />
 
-    <v-card-text class="pa-5">
-      <v-alert
-        v-if="editError"
-        type="error"
-        variant="tonal"
-        class="mb-4"
-      >
-        {{ editError }}
-      </v-alert>
+        <v-card-text class="pa-5">
+          <v-alert v-if="editError" type="error" variant="tonal" class="mb-4">
+            {{ editError }}
+          </v-alert>
 
-      <div class="text-subtitle-1 font-weight-bold mb-3">
-        Equipment Information
-      </div>
+          <div class="text-subtitle-1 font-weight-bold mb-3">
+            Equipment Information
+          </div>
 
-      <v-row>
-        <v-col cols="12">
-          <v-text-field
-            v-model="editItem.propertyNumber"
-            label="Property Number"
+          <v-row>
+            <v-col cols="12">
+              <v-text-field
+                v-model="editItem.propertyNumber"
+                label="Property Number"
+                variant="outlined"
+                density="comfortable"
+                readonly
+                hint="Property numbers cannot be changed after registration."
+                persistent-hint
+              />
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <v-text-field
+                v-model="editItem.itemName"
+                label="Item Name"
+                variant="outlined"
+                density="comfortable"
+              />
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <v-text-field
+                v-model="editItem.serialNumber"
+                label="Serial Number"
+                variant="outlined"
+                density="comfortable"
+              />
+            </v-col>
+
+            <v-col cols="12">
+              <v-textarea
+                v-model="editItem.description"
+                label="Description"
+                variant="outlined"
+                rows="2"
+              />
+            </v-col>
+          </v-row>
+
+          <v-divider class="my-4" />
+
+          <div class="text-subtitle-1 font-weight-bold mb-3">
+            Equipment Classification
+          </div>
+
+          <v-row>
+            <v-col cols="12" md="6">
+              <v-select
+                v-model="editItem.categoryId"
+                :items="categories"
+                item-title="categoryName"
+                item-value="id"
+                label="Category"
+                variant="outlined"
+                density="comfortable"
+                @update:model-value="editItem.itemTypeId = null"
+              />
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <v-select
+                v-model="editItem.itemTypeId"
+                :items="editItemTypes"
+                item-title="typeName"
+                item-value="id"
+                label="Item Type"
+                variant="outlined"
+                density="comfortable"
+                :disabled="!editItem.categoryId"
+              />
+            </v-col>
+          </v-row>
+
+          <v-divider class="my-4" />
+
+          <div class="text-subtitle-1 font-weight-bold mb-3">
+            Purchase Information
+          </div>
+
+          <v-row>
+            <v-col cols="12" md="6">
+              <v-text-field
+                v-model.number="editItem.amount"
+                label="Acquisition Cost (₱)"
+                type="number"
+                min="0"
+                step="0.01"
+                variant="outlined"
+              />
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <v-text-field
+                v-model="editItem.datePurchased"
+                label="Date Purchased"
+                type="date"
+                variant="outlined"
+              />
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <v-text-field
+                v-model="editItem.dateDelivered"
+                label="Date Delivered"
+                type="date"
+                variant="outlined"
+              />
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <v-select
+                v-model="editItem.supplierId"
+                :items="suppliers"
+                item-title="supplierName"
+                item-value="id"
+                label="Supplier"
+                variant="outlined"
+                clearable
+              />
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <v-text-field
+                v-model="editItem.purchaseReference"
+                label="Purchase Reference"
+                variant="outlined"
+              />
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <v-text-field
+                v-model="editItem.unitMeasurement"
+                label="Unit of Measurement"
+                variant="outlined"
+              />
+            </v-col>
+          </v-row>
+
+          <v-divider class="my-4" />
+
+          <div class="text-subtitle-1 font-weight-bold mb-3">
+            Equipment Status
+          </div>
+
+          <v-select
+            v-model="editItem.status"
+            :items="statusOptions"
+            label="Equipment Status"
             variant="outlined"
             density="comfortable"
-            readonly
-            hint="Property numbers cannot be changed after registration."
+          />
+
+          <v-divider class="my-4" />
+
+          <div class="text-subtitle-1 font-weight-bold mb-3">
+            Accountability
+          </div>
+
+          <v-select
+            v-model="editItem.accountableEmployeeId"
+            :items="plantillaEmployees"
+            item-title="fullName"
+            item-value="id"
+            label="Accountable Employee (PLANTILLA)"
+            variant="outlined"
+            density="comfortable"
+            clearable
+            hint="Only active PLANTILLA employees are listed."
             persistent-hint
           />
-        </v-col>
 
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model="editItem.itemName"
-            label="Item Name"
-            variant="outlined"
-            density="comfortable"
-          />
-        </v-col>
-
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model="editItem.serialNumber"
-            label="Serial Number"
-            variant="outlined"
-            density="comfortable"
-          />
-        </v-col>
-
-        <v-col cols="12">
           <v-textarea
-            v-model="editItem.description"
-            label="Description"
+            v-model="editItem.remarks"
+            label="Remarks"
             variant="outlined"
             rows="2"
+            class="mt-4"
           />
-        </v-col>
-      </v-row>
 
-      <v-divider class="my-4" />
+          <v-alert type="info" variant="tonal" density="comfortable">
+            Changing the Accountable Employee does not change the Selected User
+            recorded in the Assignments module.
+          </v-alert>
+        </v-card-text>
 
-      <div class="text-subtitle-1 font-weight-bold mb-3">
-        Equipment Classification
-      </div>
+        <v-divider />
 
-      <v-row>
-        <v-col cols="12" md="6">
-          <v-select
-            v-model="editItem.categoryId"
-            :items="categories"
-            item-title="categoryName"
-            item-value="id"
-            label="Category"
+        <v-card-actions class="pa-4">
+          <v-spacer />
+
+          <v-btn
             variant="outlined"
-            density="comfortable"
-            @update:model-value="editItem.itemTypeId = null"
-          />
-        </v-col>
+            :disabled="editing"
+            @click="editDialog = false"
+          >
+            Cancel
+          </v-btn>
 
-        <v-col cols="12" md="6">
-          <v-select
-            v-model="editItem.itemTypeId"
-            :items="editItemTypes"
-            item-title="typeName"
-            item-value="id"
-            label="Item Type"
-            variant="outlined"
-            density="comfortable"
-            :disabled="!editItem.categoryId"
-          />
-        </v-col>
-      </v-row>
-
-      <v-divider class="my-4" />
-
-      <div class="text-subtitle-1 font-weight-bold mb-3">
-        Purchase Information
-      </div>
-
-      <v-row>
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model.number="editItem.amount"
-            label="Acquisition Cost (₱)"
-            type="number"
-            min="0"
-            step="0.01"
-            variant="outlined"
-          />
-        </v-col>
-
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model="editItem.datePurchased"
-            label="Date Purchased"
-            type="date"
-            variant="outlined"
-          />
-        </v-col>
-
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model="editItem.dateDelivered"
-            label="Date Delivered"
-            type="date"
-            variant="outlined"
-          />
-        </v-col>
-
-        <v-col cols="12" md="6">
-          <v-select
-            v-model="editItem.supplierId"
-            :items="suppliers"
-            item-title="supplierName"
-            item-value="id"
-            label="Supplier"
-            variant="outlined"
-            clearable
-          />
-        </v-col>
-
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model="editItem.purchaseReference"
-            label="Purchase Reference"
-            variant="outlined"
-          />
-        </v-col>
-
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model="editItem.unitMeasurement"
-            label="Unit of Measurement"
-            variant="outlined"
-          />
-        </v-col>
-      </v-row>
-
-      <v-divider class="my-4" />
-
-      <div class="text-subtitle-1 font-weight-bold mb-3">
-        Equipment Status
-      </div>
-
-      <v-select
-        v-model="editItem.status"
-        :items="statusOptions"
-        label="Equipment Status"
-        variant="outlined"
-        density="comfortable"
-      />
-
-      <v-divider class="my-4" />
-
-      <div class="text-subtitle-1 font-weight-bold mb-3">
-        Accountability
-      </div>
-
-      <v-select
-        v-model="editItem.accountableEmployeeId"
-        :items="plantillaEmployees"
-        item-title="fullName"
-        item-value="id"
-        label="Accountable Employee (PLANTILLA)"
-        variant="outlined"
-        density="comfortable"
-        clearable
-        hint="Only active PLANTILLA employees are listed."
-        persistent-hint
-      />
-
-      <v-textarea
-        v-model="editItem.remarks"
-        label="Remarks"
-        variant="outlined"
-        rows="2"
-        class="mt-4"
-      />
-
-      <v-alert type="info" variant="tonal" density="comfortable">
-        Changing the Accountable Employee does not change the Selected User
-        recorded in the Assignments module.
-      </v-alert>
-    </v-card-text>
-
-    <v-divider />
-
-    <v-card-actions class="pa-4">
-      <v-spacer />
-
-      <v-btn
-        variant="outlined"
-        :disabled="editing"
-        @click="editDialog = false"
-      >
-        Cancel
-      </v-btn>
-
-      <v-btn
-        color="primary"
-        prepend-icon="mdi-content-save"
-        :loading="editing"
-        @click="saveEditedItem"
-      >
-        Save Changes
-      </v-btn>
-    </v-card-actions>
-  </v-card>
-</v-dialog>
-
+          <v-btn
+            color="primary"
+            prepend-icon="mdi-content-save"
+            :loading="editing"
+            @click="saveEditedItem"
+          >
+            Save Changes
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+    <PropertyStickerDialog v-model="stickerDialog" :item="stickerItem" />
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import api from "../services/api";
+import AcquisitionStickerPrintDialog from "./AcquisitionStickerPrintDialog.vue";
 
 const acquisitions = ref([]);
 const itemTypes = ref([]);
@@ -16,6 +17,28 @@ const createDialog = ref(false);
 const detailsDialog = ref(false);
 const selectedAcquisition = ref(null);
 const formError = ref("");
+const stickerDialog = ref(false);
+
+const acquisitionStickerItems = computed(() => {
+  const acquisition = selectedAcquisition.value;
+
+  if (!acquisition?.lines?.length) return [];
+
+  return acquisition.lines.flatMap((line) => {
+    return (line.propertyNumbers || []).map((propertyNumber, index) => ({
+      propertyNumber,
+      itemName: line.itemName || "—",
+
+      // Acquisition details currently provide unit price and purchase date.
+      amount: line.unitPrice,
+      datePurchased: acquisition.purchaseDate,
+
+      // These are optional because the current acquisition details
+      // response may not include individual serial numbers.
+      serialNumber: line.serialNumbers?.[index] || "",
+    }));
+  });
+});
 
 function newLine() {
   return {
@@ -846,11 +869,29 @@ onMounted(loadAcquisitions);
 
         <v-divider />
 
-        <v-card-actions class="pa-4">
+        <v-card-actions class="pa-4 flex-wrap">
+          <v-btn
+            color="primary"
+            variant="tonal"
+            prepend-icon="mdi-printer"
+            :disabled="!acquisitionStickerItems.length"
+            @click="stickerDialog = true"
+          >
+            Prepare Property Stickers
+          </v-btn>
+
           <v-spacer />
-          <v-btn color="primary" @click="detailsDialog = false"> Close </v-btn>
+
+          <v-btn color="primary" variant="text" @click="detailsDialog = false">
+            Close
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
+    <!-- ACQUISITION PROPERTY STICKER PRINT DIALOG -->
+    <AcquisitionStickerPrintDialog
+      v-model="stickerDialog"
+      :items="acquisitionStickerItems"
+    />
   </div>
 </template>
